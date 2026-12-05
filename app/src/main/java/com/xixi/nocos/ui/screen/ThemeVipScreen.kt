@@ -27,11 +27,8 @@ fun ThemeVipScreen(
     colors: AppColors,
     serviceStatus: ServiceStatus,
     enabled: Boolean,
-    hideAds: Boolean,
     isSaving: Boolean,
-    isSavingHideAds: Boolean,
     onToggle: (Boolean) -> Unit,
-    onToggleHideAds: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val isServiceConnected = serviceStatus == ServiceStatus.CONNECTED
@@ -73,22 +70,6 @@ fun ThemeVipScreen(
                     checked = enabled,
                     enabled = isServiceConnected && !isSaving,
                     onCheckedChange = onToggle
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        SectionLabel(colors = colors, text = stringResource(R.string.theme_section_ads))
-        SolidCard(colors) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                SettingSwitchRow(
-                    colors = colors,
-                    title = stringResource(R.string.theme_vip_hide_ads_title),
-                    description = stringResource(R.string.theme_vip_hide_ads_desc),
-                    checked = hideAds,
-                    enabled = isServiceConnected && !isSavingHideAds,
-                    onCheckedChange = onToggleHideAds
                 )
             }
         }

@@ -94,9 +94,6 @@ object ThemeVipConfig {
     const val remotePrefsGroup: String = "theme_vip"
     const val prefsKeyEnabled: String = "enabled"
     const val defaultEnabled: Boolean = false
-
-    const val prefsKeyHideAds: String = "hide_ads"
-    const val defaultHideAds: Boolean = false
 }
 
 /**

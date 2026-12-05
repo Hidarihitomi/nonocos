@@ -14,14 +14,4 @@ class ThemeVipSettings(private val preferences: SharedPreferences) {
             .putBoolean(ThemeVipConfig.prefsKeyEnabled, value)
             .commit()
     }
-
-    fun isHideAdsEnabled(): Boolean {
-        return preferences.getBoolean(ThemeVipConfig.prefsKeyHideAds, ThemeVipConfig.defaultHideAds)
-    }
-
-    fun setHideAdsEnabled(value: Boolean): Boolean {
-        return preferences.edit()
-            .putBoolean(ThemeVipConfig.prefsKeyHideAds, value)
-            .commit()
-    }
 }
