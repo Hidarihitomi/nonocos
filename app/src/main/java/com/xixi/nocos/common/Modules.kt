@@ -10,7 +10,8 @@ enum class ModuleId(val prefsGroup: String) {
     GAME_START_ANIMATION(GameStartAnimationConfig.remotePrefsGroup),
     KEYBOARD(KeyboardConfig.remotePrefsGroup),
     PERMISSION_MANAGER(PermissionManagerConfig.remotePrefsGroup),
-    MULTI_APP(MultiAppConfig.remotePrefsGroup)
+    MULTI_APP(MultiAppConfig.remotePrefsGroup),
+    STATUS_BAR(OrderConfig.remotePrefsGroup)
 }
 
 /**

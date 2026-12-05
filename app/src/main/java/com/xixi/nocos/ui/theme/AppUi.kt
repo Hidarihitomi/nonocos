@@ -30,6 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -48,7 +52,19 @@ fun AppTheme(colors: AppColors, content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(Brush.verticalGradient(listOf(colors.backgroundTop, colors.backgroundBottom)))
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            colors.accent.copy(alpha = if (colors.isDarkTheme) 0.13f else 0.15f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.12f, -size.width * 0.08f),
+                        radius = size.width * 1.05f
+                    )
+                )
+            }
     ) {
         content()
     }
@@ -60,12 +76,14 @@ enum class ServiceStatus {
 
 @Composable
 fun SolidCard(colors: AppColors, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .shadow(elevation = if (colors.isDarkTheme) 10.dp else 8.dp, shape = shape, clip = false)
+            .clip(shape)
             .background(colors.surface)
-            .border(1.dp, colors.divider, RoundedCornerShape(16.dp))
+            .border(1.dp, colors.divider, shape)
     ) {
         content()
     }
@@ -107,6 +125,7 @@ fun ModuleRow(
     icon: ImageBitmap?,
     fallbackIcon: ImageBitmap?,
     title: String,
+    subtitle: String? = null,
     enabled: Boolean?,
     onClick: () -> Unit
 ) {
@@ -129,6 +148,14 @@ fun ModuleRow(
                 fontWeight = FontWeight.SemiBold,
                 color = colors.textPrimary
             )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = colors.textTertiary
+                )
+            }
         }
         Spacer(modifier = Modifier.width(8.dp))
         Icon(
@@ -175,7 +202,7 @@ fun AppIconBadge(icon: ImageBitmap?, colors: AppColors, active: Boolean = true) 
 fun SettingSwitchRow(
     colors: AppColors,
     title: String,
-    description: String,
+    description: String = "",
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit
@@ -191,13 +218,15 @@ fun SettingSwitchRow(
                 fontWeight = FontWeight.Medium,
                 color = if (enabled) colors.textPrimary else colors.textTertiary
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = description,
-                fontSize = 13.sp,
-                color = colors.textSecondary,
-                lineHeight = 19.sp
-            )
+            if (description.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = description,
+                    fontSize = 13.sp,
+                    color = colors.textSecondary,
+                    lineHeight = 19.sp
+                )
+            }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Switch(
@@ -309,59 +338,86 @@ fun rememberOwnIcon(): ImageBitmap? {
     }
 }
 
+/** 读取目标应用显示名，读取失败时使用本地字符串。 */
+@Composable
+fun rememberAppLabel(packageName: String, fallback: String): String {
+    val context = LocalContext.current
+    return remember(packageName, fallback) {
+        runCatching {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            context.packageManager.getApplicationLabel(info).toString()
+        }.getOrDefault(fallback)
+    }
+}
+
 // Flat Solid Color Palette - No Glass, No Transparent UI Elements
 class AppColors(
     val background: Color,
+    val backgroundTop: Color,
+    val backgroundBottom: Color,
     val surface: Color,
     val surfaceVariant: Color,
+    val field: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textTertiary: Color,
     val divider: Color,
     val accent: Color,
+    val accentAlt: Color,
     val accentSurface: Color,
     val success: Color,
     val successSurface: Color,
     val warning: Color,
     val warningSurface: Color,
     val error: Color,
-    val disabled: Color
+    val disabled: Color,
+    val track: Color
 ) {
     companion object {
         val Light = AppColors(
-            background = Color(0xFFF2F2F7),
+            background = Color(0xFFF2F5FB),
+            backgroundTop = Color(0xFFEEF3FD),
+            backgroundBottom = Color(0xFFFAFBFE),
             surface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFFF9F9F9),
-            textPrimary = Color(0xFF000000),
-            textSecondary = Color(0xFF666666),
-            textTertiary = Color(0xFF999999),
-            divider = Color(0xFFE5E5EA),
-            accent = Color(0xFF007AFF),
-            accentSurface = Color(0xFFE5F1FF),
-            success = Color(0xFF1E9E4F),
-            successSurface = Color(0xFFE6F6EA),
+            surfaceVariant = Color(0xFFF3F5F9),
+            field = Color(0xFFF3F5F9),
+            textPrimary = Color(0xFF11141C),
+            textSecondary = Color(0xFF687080),
+            textTertiary = Color(0xFF969EAC),
+            divider = Color(0x140F172A),
+            accent = Color(0xFF3A66FF),
+            accentAlt = Color(0xFF7E58FF),
+            accentSurface = Color(0xFFE8EEFF),
+            success = Color(0xFF22B278),
+            successSurface = Color(0xFFE7F8F1),
             warning = Color(0xFFC2681A),
             warningSurface = Color(0xFFFCEBD8),
-            error = Color(0xFFFF3B30),
-            disabled = Color(0xFFD1D1D6)
+            error = Color(0xFFFF5A5F),
+            disabled = Color(0xFFE2E6EE),
+            track = Color(0xFFE2E6EE)
         )
 
         val Dark = AppColors(
-            background = Color(0xFF000000),
-            surface = Color(0xFF1C1C1E),
-            surfaceVariant = Color(0xFF2C2C2E),
-            textPrimary = Color(0xFFFFFFFF),
-            textSecondary = Color(0xFFEBEBF5),
-            textTertiary = Color(0xFF8E8E93),
-            divider = Color(0xFF38383A),
-            accent = Color(0xFF0A84FF),
-            accentSurface = Color(0xFF002E66),
-            success = Color(0xFF32D74B),
-            successSurface = Color(0xFF14301D),
+            background = Color(0xFF0A0C12),
+            backgroundTop = Color(0xFF090B12),
+            backgroundBottom = Color(0xFF0E111A),
+            surface = Color(0xFF171B26),
+            surfaceVariant = Color(0xFF202532),
+            field = Color(0xFF202532),
+            textPrimary = Color(0xFFEEF2FA),
+            textSecondary = Color(0xFF929BAE),
+            textTertiary = Color(0xFF687184),
+            divider = Color(0x26FFFFFF),
+            accent = Color(0xFF5880FF),
+            accentAlt = Color(0xFF9674FF),
+            accentSurface = Color(0xFF1B2540),
+            success = Color(0xFF3ECD94),
+            successSurface = Color(0xFF1A342D),
             warning = Color(0xFFFFB74D),
             warningSurface = Color(0xFF3A2A15),
-            error = Color(0xFFFF453A),
-            disabled = Color(0xFF3A3A3C)
+            error = Color(0xFFFF6B6B),
+            disabled = Color(0xFF343A4A),
+            track = Color(0xFF343A4A)
         )
     }
 }

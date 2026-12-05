@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.xixi.nocos.R
 import com.xixi.nocos.common.ThemeVipConfig
 import com.xixi.nocos.ui.theme.AppColors
+import com.xixi.nocos.ui.theme.SectionLabel
 import com.xixi.nocos.ui.theme.ServiceStatus
 import com.xixi.nocos.ui.theme.SettingSwitchRow
 import com.xixi.nocos.ui.theme.SolidCard
@@ -62,6 +63,7 @@ fun ThemeVipScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        SectionLabel(colors = colors, text = stringResource(R.string.theme_section_vip))
         SolidCard(colors) {
             Column(modifier = Modifier.padding(20.dp)) {
                 SettingSwitchRow(
@@ -77,6 +79,7 @@ fun ThemeVipScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        SectionLabel(colors = colors, text = stringResource(R.string.theme_section_ads))
         SolidCard(colors) {
             Column(modifier = Modifier.padding(20.dp)) {
                 SettingSwitchRow(

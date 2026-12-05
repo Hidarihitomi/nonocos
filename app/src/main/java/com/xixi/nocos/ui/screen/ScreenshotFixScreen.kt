@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.xixi.nocos.R
 import com.xixi.nocos.common.ScreenshotFixConfig
 import com.xixi.nocos.ui.theme.AppColors
+import com.xixi.nocos.ui.theme.SectionLabel
 import com.xixi.nocos.ui.theme.ServiceStatus
 import com.xixi.nocos.ui.theme.SettingSwitchRow
 import com.xixi.nocos.ui.theme.SolidCard
@@ -47,6 +48,7 @@ fun ScreenshotFixScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
+        SectionLabel(colors = colors, text = stringResource(R.string.screenshot_section_area))
         SolidCard(colors) {
             Column(modifier = Modifier.padding(20.dp)) {
                 SettingSwitchRow(

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.xixi.nocos.R
 import com.xixi.nocos.common.KeyboardConfig
 import com.xixi.nocos.ui.theme.AppColors
+import com.xixi.nocos.ui.theme.SectionLabel
 import com.xixi.nocos.ui.theme.ServiceStatus
 import com.xixi.nocos.ui.theme.SettingSwitchRow
 import com.xixi.nocos.ui.theme.SolidCard
@@ -59,6 +60,7 @@ fun KeyboardScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
 
+        SectionLabel(colors = colors, text = stringResource(R.string.keyboard_section_style))
         SolidCard(colors) {
             Column(modifier = Modifier.padding(20.dp)) {
                 SettingSwitchRow(
@@ -74,6 +76,7 @@ fun KeyboardScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        SectionLabel(colors = colors, text = stringResource(R.string.keyboard_section_material))
         SolidCard(colors) {
             Column(modifier = Modifier.padding(20.dp)) {
                 SettingSwitchRow(

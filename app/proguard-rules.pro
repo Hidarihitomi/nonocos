@@ -8,3 +8,4 @@
 -keep class com.xixi.nocos.hook.PermissionManagerModule { *; }
 -keep class com.xixi.nocos.hook.MultiAppModule { *; }
 -dontwarn io.github.libxposed.**
+-keep class com.xixi.nocos.hook.StatusBarModule { *; }

@@ -21,6 +21,8 @@ import com.xixi.nocos.common.KeyboardConfig
 import com.xixi.nocos.common.LauncherMenuConfig
 import com.xixi.nocos.common.ModuleId
 import com.xixi.nocos.common.MultiAppConfig
+import com.xixi.nocos.common.NetworkConfig
+import com.xixi.nocos.common.OrderConfig
 import com.xixi.nocos.common.PermissionManagerConfig
 import com.xixi.nocos.common.ScreenshotFixConfig
 import com.xixi.nocos.common.SpoofConfig
@@ -29,18 +31,23 @@ import com.xixi.nocos.data.GameStartAnimationSettings
 import com.xixi.nocos.data.KeyboardSettings
 import com.xixi.nocos.data.LauncherMenuSettings
 import com.xixi.nocos.data.MultiAppSettings
+import com.xixi.nocos.data.NetworkIconSettings
 import com.xixi.nocos.data.PermissionManagerSettings
 import com.xixi.nocos.data.ScreenshotFixSettings
 import com.xixi.nocos.data.SpoofSettings
+import com.xixi.nocos.data.StatusBarOrderSettings
 import com.xixi.nocos.data.ThemeVipSettings
 import com.xixi.nocos.data.XposedServiceBridge
 import com.xixi.nocos.ui.screen.GameStartAnimationScreen
+import com.xixi.nocos.ui.screen.GameSpoofScreen
 import com.xixi.nocos.ui.screen.HomeScreen
 import com.xixi.nocos.ui.screen.KeyboardScreen
 import com.xixi.nocos.ui.screen.LauncherMenuScreen
 import com.xixi.nocos.ui.screen.MultiAppScreen
+import com.xixi.nocos.ui.screen.OrderScreen
 import com.xixi.nocos.ui.screen.PermissionManagerScreen
 import com.xixi.nocos.ui.screen.ScreenshotFixScreen
+import com.xixi.nocos.ui.screen.StatusBarScreen
 import com.xixi.nocos.ui.screen.ThemeVipScreen
 import com.xixi.nocos.ui.theme.AppColors
 import com.xixi.nocos.ui.theme.AppTheme
@@ -57,6 +64,8 @@ class MainActivity : ComponentActivity() {
     private var keyboardSettings: KeyboardSettings? = null
     private var permissionManagerSettings: PermissionManagerSettings? = null
     private var multiAppSettings: MultiAppSettings? = null
+    private var statusBarOrderSettings: StatusBarOrderSettings? = null
+    private var statusBarNetworkSettings: NetworkIconSettings? = null
 
     private var serviceStatusState by mutableStateOf(ServiceStatus.WAITING)
     private var currentFakeValueState by mutableStateOf(SpoofConfig.defaultFakePrjname)
@@ -88,6 +97,12 @@ class MainActivity : ComponentActivity() {
     private var multiAppUnlockState by mutableStateOf(MultiAppConfig.defaultUnlockApps)
     private var multiAppSlotsState by mutableStateOf(MultiAppConfig.defaultExtendedSlots)
     private var isSavingMultiAppState by mutableStateOf(false)
+    private var statusBarOrderEnabledState by mutableStateOf(OrderConfig.defaultEnabled)
+    private var statusBarOrderState by mutableStateOf(OrderConfig.defaultOrder)
+    private var statusBarNetworkFlagsState by mutableStateOf(NetworkConfig.Flags())
+    private var isSavingStatusBarState by mutableStateOf(false)
+    private var statusBarOrderPageState by mutableStateOf(false)
+    private var gameSpoofPageState by mutableStateOf(false)
     private var selectedModuleState by mutableStateOf<ModuleId?>(null)
 
     private val serviceListener = object : XposedServiceBridge.Listener {
@@ -162,7 +177,16 @@ class MainActivity : ComponentActivity() {
                         } else {
                             null
                         },
-                        onOpenModule = { selectedModuleState = it }
+                        systemUiEnabled = if (serviceStatusState == ServiceStatus.CONNECTED) {
+                            statusBarOrderEnabledState || statusBarNetworkFlagsState.any
+                        } else {
+                            null
+                        },
+                        onOpenModule = {
+                            statusBarOrderPageState = false
+                            gameSpoofPageState = false
+                            selectedModuleState = it
+                        }
                     )
                 } else {
                     BackHandler { selectedModuleState = null }
@@ -200,21 +224,50 @@ class MainActivity : ComponentActivity() {
                             onBack = { selectedModuleState = null }
                         )
 
-                        ModuleId.GAME_START_ANIMATION -> GameStartAnimationScreen(
-                            colors = appColors,
-                            serviceStatus = serviceStatusState,
-                            enabled = gameStartAnimationEnabledState,
-                            isSaving = isSavingGameStartAnimationState,
-                            onToggle = { setGameStartAnimationEnabled(it) },
-                            spoofEnabled = spoofEnabledState,
-                            isSavingSpoof = isSavingSpoofState,
-                            onSpoofToggle = { setSpoofEnabled(it) },
-                            spoofCurrentValue = currentFakeValueState,
-                            spoofInputValue = inputValueState,
-                            onSpoofInputChange = { inputValueState = it },
-                            onSpoofSave = { saveFakePrjname(inputValueState) },
-                            onBack = { selectedModuleState = null }
-                        )
+                        ModuleId.GAME_START_ANIMATION -> {
+                            BackHandler(enabled = gameSpoofPageState) { gameSpoofPageState = false }
+                            AnimatedContent(
+                                targetState = gameSpoofPageState,
+                                transitionSpec = {
+                                    if (targetState) {
+                                        (slideInHorizontally(tween(280)) { it } + fadeIn(tween(220))) togetherWith
+                                            (slideOutHorizontally(tween(280)) { -it / 4 } + fadeOut(tween(160)))
+                                    } else {
+                                        (slideInHorizontally(tween(280)) { -it / 4 } + fadeIn(tween(220))) togetherWith
+                                            (slideOutHorizontally(tween(280)) { it } + fadeOut(tween(160)))
+                                    }
+                                },
+                                label = "spoof_page_transition"
+                            ) { showSpoof ->
+                                if (showSpoof) {
+                                    GameSpoofScreen(
+                                        colors = appColors,
+                                        serviceStatus = serviceStatusState,
+                                        currentValue = currentFakeValueState,
+                                        inputValue = inputValueState,
+                                        onInputValueChange = { inputValueState = it },
+                                        onSave = { saveFakePrjname(inputValueState) },
+                                        onBack = { gameSpoofPageState = false }
+                                    )
+                                } else {
+                                    GameStartAnimationScreen(
+                                        colors = appColors,
+                                        serviceStatus = serviceStatusState,
+                                        enabled = gameStartAnimationEnabledState,
+                                        isSaving = isSavingGameStartAnimationState,
+                                        onToggle = { setGameStartAnimationEnabled(it) },
+                                        spoofEnabled = spoofEnabledState,
+                                        isSavingSpoof = isSavingSpoofState,
+                                        onSpoofToggle = { setSpoofEnabled(it) },
+                                        onOpenSpoof = { gameSpoofPageState = true },
+                                        onBack = {
+                                            gameSpoofPageState = false
+                                            selectedModuleState = null
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
                         ModuleId.KEYBOARD -> KeyboardScreen(
                             colors = appColors,
@@ -252,6 +305,51 @@ class MainActivity : ComponentActivity() {
                             onToggleExtendedSlots = { setMultiAppSlots(it) },
                             onBack = { selectedModuleState = null }
                         )
+
+                        ModuleId.STATUS_BAR -> {
+                            BackHandler(enabled = statusBarOrderPageState) { statusBarOrderPageState = false }
+                            AnimatedContent(
+                                targetState = statusBarOrderPageState,
+                                transitionSpec = {
+                                    if (targetState) {
+                                        (slideInHorizontally(tween(280)) { it } + fadeIn(tween(220))) togetherWith
+                                            (slideOutHorizontally(tween(280)) { -it / 4 } + fadeOut(tween(160)))
+                                    } else {
+                                        (slideInHorizontally(tween(280)) { -it / 4 } + fadeIn(tween(220))) togetherWith
+                                            (slideOutHorizontally(tween(280)) { it } + fadeOut(tween(160)))
+                                    }
+                                },
+                                label = "order_page_transition"
+                            ) { showOrder ->
+                                if (showOrder) {
+                                    OrderScreen(
+                                        colors = appColors,
+                                        serviceStatus = serviceStatusState,
+                                        order = statusBarOrderState,
+                                        isSaving = isSavingStatusBarState,
+                                        onReorder = { reorderStatusBarOrder(it) },
+                                        onReset = { resetStatusBarOrder() },
+                                        onBack = { statusBarOrderPageState = false }
+                                    )
+                                } else {
+                                    StatusBarScreen(
+                                        colors = appColors,
+                                        serviceStatus = serviceStatusState,
+                                        enabled = statusBarOrderEnabledState,
+                                        flags = statusBarNetworkFlagsState,
+                                        order = statusBarOrderState,
+                                        isSaving = isSavingStatusBarState,
+                                        onToggleOrder = { setStatusBarOrderEnabled(it) },
+                                        onOpenOrder = { statusBarOrderPageState = true },
+                                        onToggleNetwork = { key, value -> setStatusBarNetworkFlag(key, value) },
+                                        onBack = {
+                                            statusBarOrderPageState = false
+                                            selectedModuleState = null
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 }
@@ -276,6 +374,8 @@ class MainActivity : ComponentActivity() {
             keyboardSettings = null
             permissionManagerSettings = null
             multiAppSettings = null
+            statusBarOrderSettings = null
+            statusBarNetworkSettings = null
             serviceStatusState = ServiceStatus.WAITING
             currentFakeValueState = SpoofConfig.defaultFakePrjname
             spoofEnabledState = SpoofConfig.defaultEnabled
@@ -293,6 +393,9 @@ class MainActivity : ComponentActivity() {
             permissionExportPagesState = PermissionManagerConfig.defaultExportPages
             multiAppUnlockState = MultiAppConfig.defaultUnlockApps
             multiAppSlotsState = MultiAppConfig.defaultExtendedSlots
+            statusBarOrderEnabledState = OrderConfig.defaultEnabled
+            statusBarOrderState = OrderConfig.defaultOrder
+            statusBarNetworkFlagsState = NetworkConfig.Flags()
             return
         }
 
@@ -319,6 +422,12 @@ class MainActivity : ComponentActivity() {
             val multiAppPrefs = MultiAppSettings(
                 service.getRemotePreferences(MultiAppConfig.remotePrefsGroup)
             )
+            val statusBarPrefs = StatusBarOrderSettings(
+                service.getRemotePreferences(OrderConfig.remotePrefsGroup)
+            )
+            val statusBarNetworkPrefs = NetworkIconSettings(
+                service.getRemotePreferences(OrderConfig.remotePrefsGroup)
+            )
             spoofSettings = settings
             screenshotFixSettings = screenshotSettings
             launcherMenuSettings = launcherSettings
@@ -327,6 +436,8 @@ class MainActivity : ComponentActivity() {
             keyboardSettings = keyboardPrefs
             permissionManagerSettings = permissionPrefs
             multiAppSettings = multiAppPrefs
+            statusBarOrderSettings = statusBarPrefs
+            statusBarNetworkSettings = statusBarNetworkPrefs
             serviceStatusState = ServiceStatus.CONNECTED
             val currentValue = settings.getFakePrjname()
             currentFakeValueState = currentValue ?: SpoofConfig.defaultFakePrjname
@@ -351,6 +462,9 @@ class MainActivity : ComponentActivity() {
             permissionExportPagesState = permissionPrefs.isExportPagesEnabled()
             multiAppUnlockState = multiAppPrefs.isUnlockAppsEnabled()
             multiAppSlotsState = multiAppPrefs.isExtendedSlotsEnabled()
+            statusBarOrderEnabledState = statusBarPrefs.isEnabled()
+            statusBarOrderState = statusBarPrefs.order()
+            statusBarNetworkFlagsState = statusBarNetworkPrefs.flags()
         }.onFailure {
             spoofSettings = null
             screenshotFixSettings = null
@@ -360,6 +474,8 @@ class MainActivity : ComponentActivity() {
             keyboardSettings = null
             permissionManagerSettings = null
             multiAppSettings = null
+            statusBarOrderSettings = null
+            statusBarNetworkSettings = null
             serviceStatusState = ServiceStatus.ERROR
             currentFakeValueState = SpoofConfig.defaultFakePrjname
             spoofEnabledState = SpoofConfig.defaultEnabled
@@ -377,6 +493,9 @@ class MainActivity : ComponentActivity() {
             permissionExportPagesState = PermissionManagerConfig.defaultExportPages
             multiAppUnlockState = MultiAppConfig.defaultUnlockApps
             multiAppSlotsState = MultiAppConfig.defaultExtendedSlots
+            statusBarOrderEnabledState = OrderConfig.defaultEnabled
+            statusBarOrderState = OrderConfig.defaultOrder
+            statusBarNetworkFlagsState = NetworkConfig.Flags()
         }
     }
 
@@ -661,6 +780,82 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, R.string.multi_app_saved_tip, Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, R.string.multi_app_save_failed_tip, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun setStatusBarOrderEnabled(enabled: Boolean) {
+        updateStatusBarOrderSetting(
+            { it.setEnabled(enabled) },
+            { statusBarOrderEnabledState = it.isEnabled() }
+        )
+    }
+
+    private fun reorderStatusBarOrder(newOrder: List<String>) {
+        if (isSavingStatusBarState) return
+
+        val settings = statusBarOrderSettings
+        if (settings == null) {
+            Toast.makeText(this, R.string.service_unavailable_tip, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        isSavingStatusBarState = true
+        val success = settings.setOrder(newOrder)
+        isSavingStatusBarState = false
+        if (success) {
+            statusBarOrderState = settings.order()
+        } else {
+            Toast.makeText(this, R.string.statusbar_save_failed_tip, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun resetStatusBarOrder() {
+        updateStatusBarOrderSetting(
+            { it.setOrder(OrderConfig.defaultOrder) },
+            { statusBarOrderState = it.order() }
+        )
+    }
+
+    private fun updateStatusBarOrderSetting(
+        write: (StatusBarOrderSettings) -> Boolean,
+        read: (StatusBarOrderSettings) -> Unit
+    ) {
+        if (isSavingStatusBarState) return
+
+        val settings = statusBarOrderSettings
+        if (settings == null) {
+            Toast.makeText(this, R.string.service_unavailable_tip, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        isSavingStatusBarState = true
+        val success = write(settings)
+        isSavingStatusBarState = false
+        if (success) {
+            read(settings)
+            Toast.makeText(this, R.string.statusbar_saved_tip, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, R.string.statusbar_save_failed_tip, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun setStatusBarNetworkFlag(key: String, value: Boolean) {
+        if (isSavingStatusBarState) return
+
+        val settings = statusBarNetworkSettings
+        if (settings == null) {
+            Toast.makeText(this, R.string.service_unavailable_tip, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        isSavingStatusBarState = true
+        val success = settings.set(key, value)
+        isSavingStatusBarState = false
+        if (success) {
+            statusBarNetworkFlagsState = settings.flags()
+            Toast.makeText(this, R.string.statusbar_saved_tip, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, R.string.statusbar_save_failed_tip, Toast.LENGTH_SHORT).show()
         }
     }
 }
