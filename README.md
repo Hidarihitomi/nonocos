@@ -1,9 +1,9 @@
 # nocos
 
-面向 ColorOS 17 的系统增强模块合集，基于 [libxposed API 102](https://github.com/libxposed/api)，一个 APK 内含 7 个二级页面，所有开关默认关闭。
+面向 ColorOS 17 的系统增强模块合集，基于 [libxposed API 102](https://github.com/libxposed/api)，一个 APK 内含 8 个二级页面，所有开关默认关闭。
 
 - 包名：`com.xixi.nocos`
-- 当前版本：`1.9.7`（`versionCode 126`）
+- 当前版本：`2.0.4`（`versionCode 133`）
 - 运行环境：ColorOS 17 / Android 17，`minSdk 27`
 - 依赖：支持 libxposed API 102 的框架（如 LSPosed）
 
@@ -11,6 +11,7 @@
 
 | 模块 | 作用应用 | 二级界面功能 |
 | --- | --- | --- |
+| 系统界面 | `com.android.systemui` | 状态栏图标排序：长按右侧手柄拖动调整图标顺序，松手自动保存，可一键恢复默认顺序。<br>网络图标：仅显示数据 SIM、国际网络显示、隐藏漫游指示、隐藏上传下载指示、仅在蓝牙已连接时显示蓝牙图标。 |
 | 截屏 | `com.oplus.screenshot` | 区域截屏增强：三指区域截屏松手后直接进入框选。 |
 | 桌面 | `com.android.launcher` | 二级菜单平铺：长按图标时，把「更多功能」里的项目直接展开到一级菜单。<br>隐藏清理按键：最近任务底部的「清理」按键不再显示，内存信息保留。 |
 | 主题商店 | `com.heytap.themestore` | 解锁部分 VIP 功能：解锁客户端部分会员功能并保留试用资源。<br>去广告：屏蔽开屏广告、营销弹窗与已识别的广告卡片。 |
@@ -24,7 +25,7 @@
 1. 安装 APK。
 2. 在 LSPosed 中启用模块，并勾选需要生效的作用域（APK 已通过 `scope.list` 声明）。
 3. 打开模块 App，按需开启各功能并保存。所有开关默认关闭。
-4. 重新打开目标应用生效。权限管理、应用分身涉及 `system_server`，修改后需要重启手机。
+4. 重新打开目标应用生效。系统界面相关设置需要重启系统界面（重启手机也可以）；权限管理、应用分身涉及 `system_server`，修改后需要重启手机。
 
 ## 构建
 
@@ -38,7 +39,7 @@
 
 ```bash
 zipalign -f -p 4 app-release-unsigned.apk aligned.apk
-apksigner sign --ks your.jks --out nocos-1.9.7.apk aligned.apk
+apksigner sign --ks your.jks --out nocos-2.0.4.apk aligned.apk
 ```
 
 仓库自带 GitHub Actions（`.github/workflows/build.yml`），推送 `v*` 标签时会构建、签名并发布 APK。
@@ -49,13 +50,13 @@ apksigner sign --ks your.jks --out nocos-1.9.7.apk aligned.apk
 app/src/main/java/com/xixi/nocos/
 ├── common/   各模块配置常量与目标类 / 方法名
 ├── data/     RemotePreferences 配置读写
-├── hook/     8 个 Xposed 模块入口
+├── hook/     9 个 Xposed 模块入口
 └── ui/       Compose 配置界面
 ```
 
 ## 兼容性
 
-Hook 依赖目标应用的类名和方法名，系统应用升级后可能失效。代码中标注了各模块实测的应用版本（截屏 17.7.10 / 17.9.0、桌面 17.3.12、主题商店 17.16.0、游戏助手 11.0.4、小布输入法 1.9.25.17），部分入口保留了旧版兜底逻辑。
+Hook 依赖目标应用的类名和方法名，系统应用升级后可能失效。代码中标注了各模块实测的应用版本（截屏 17.7.10 / 17.9.0、桌面 17.3.12、主题商店 17.16.0、游戏助手 11.0.4、小布输入法 1.9.25.17），部分入口保留了旧版兜底逻辑。系统界面模块依赖 ColorOS 17 的 `StatusBarIconList` 结构，系统升级后可能需要适配。
 
 ## 许可证
 
