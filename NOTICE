@@ -1,0 +1,18 @@
+noCos contains code adapted from Mangi-11/Eta
+https://github.com/Mangi-11/Eta
+
+Eta-derived appearance settings, theme generation and progressive backdrop blur
+are licensed under GNU GPL version 3. See COPYING-GPL-3.0.
+Original noCos code retains its MIT copyright notice in LICENSE.
+The combined modified application is distributed under GPL-3.0 terms.
+
+Adapted sources:
+- data/model/AppearanceSettings.kt -> app/src/main/java/com/xixi/nocos/ui/theme/Appearance.kt
+- ui/app/AgentAppTheme.kt and AppearanceThemeLocals.kt
+- ui/screens/settings/AppearanceSettingsScreen.kt -> app/src/main/java/com/xixi/nocos/ui/screen/HomeScreen.kt
+- ui/components/GlassBackdrop.kt and ui/components/ScaffoldPage.kt (scene contract)
+- TopBarBackdrop.kt and TopBarBackdropLayout.kt
+
+Local changes adapt persistence, navigation, UI and application identity for noCos.
+Appearance.kt persists swipe-dismiss and predictive-back settings with Eta defaults;
+HomeScreen.kt groups their switches with progressive blur in the appearance UI.

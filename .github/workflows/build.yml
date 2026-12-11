@@ -1,0 +1,98 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install SDK packages
+        run: |
+          SDKMANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --channel=3 --install "platforms;android-37.2"
+          "$SDKMANAGER" --install "build-tools;36.0.0" || \
+            "$SDKMANAGER" --channel=3 --install "build-tools;36.0.0"
+
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Package APK
+        id: package
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^project.app.versionName="\(.*\)"$/\1/p' gradle.properties)
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          mkdir -p out
+
+          KS="$RUNNER_TEMP/signing.p12"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Release signing secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD are required" >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KS"
+          chmod 600 "$KS"
+          trap 'rm -f "$KS"' EXIT
+          ALIAS="${KEY_ALIAS:-nocos-release}"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED" out/aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KS" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEYSTORE_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out "out/nocos-$VERSION.apk" out/aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --print-certs "out/nocos-$VERSION.apk"
+          echo "path=out/nocos-$VERSION.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nocos-apk
+          path: ${{ steps.package.outputs.path }}
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+          files: ${{ steps.package.outputs.path }}
+          body: |
+            - 系统界面：状态栏图标拖动排序与恢复默认顺序；仅显示数据卡信号、国际版网络显示规范、隐藏漫游与上传下载指示、仅在蓝牙已连接时显示蓝牙图标。
+            - 截屏：三指区域截屏松手后直接进入框选。
+            - 桌面：长按图标二级菜单平铺；隐藏最近任务清理按键并保留内存信息。
+            - 主题商店：解锁部分 VIP 功能并保留试用资源。
+            - 游戏助手：屏蔽风驰启动动画；按指定机型代码伪装游戏云控；游戏与日常亮度分开记忆，保留自动亮度并防止退出游戏时亮度回跳。
+            - 小布输入法：解锁更多应用的键盘原生模糊材质；使用系统壁纸取色统一键盘、按键与工具栏配色。
+            - 权限管理：旧版应用启动弹窗、始终允许应用启动、自动解除受限设置、跳过恶意应用启动拦截。
+            - 应用分身：解除分身应用白名单限制；每个应用的分身数量上限提高到 10 个。
+            - 外观与主题：跟随系统、浅色与深色模式；Monet 取色、调色板与强调色、纯黑背景、渐进模糊和玻璃底栏；首页、功能、设置支持左右滑屏及底栏点击切换。
