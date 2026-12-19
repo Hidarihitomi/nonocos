@@ -1,0 +1,50 @@
+package com.xixi.nocos.hook.recorder;
+import static com.xixi.nocos.hook.recorder.Controls.*;
+public final class ControlsTest {
+  public static void main(String[] args) {
+    assert time(-1).equals("00:00");
+    assert time(999).equals("00:00");
+    assert time(60000).equals("01:00");
+    assert time(3599999).equals("59:59");
+    assert time(3600000).equals("1:00:00");
+    assert time(36610000).equals("10:10:10");
+    assert tap(true,false,STOP,STOP,1000)==NONE;
+    assert tap(false,true,STOP,STOP,1000)==NONE;
+    assert tap(false,false,STOP,TOGGLE,1000)==NONE;
+    assert tap(false,false,STOP,STOP,499)==NONE;
+    assert tap(false,false,STOP,STOP,500)==STOP;
+    assert tap(false,false,TOGGLE,TOGGLE,1500)==TOGGLE;
+    assert edge(0,0)==0;
+    assert edge(49,100)==0;
+    assert edge(50,100)==100;
+    assert clamp(-1,300)==0;
+    assert clamp(10,300)==10;
+    assert clamp(500,300)==300;
+    Hold h = new Hold();
+    h.down(true, STOP);
+    assert h.fire();
+    assert !h.fire();
+    h.cancel();
+    assert tap(h.consumed(),false,STOP,STOP,1000)==NONE;
+    h.down(true,STOP);
+    assert !h.consumed();
+    assert tap(h.consumed(),false,STOP,STOP,1000)==STOP;
+    h.cancel();
+    assert !h.fire();
+    h.down(false, STOP);
+    assert !h.fire();
+    h.down(true, 3);
+    assert !h.fire();
+    h.down(true, FOLDER);
+    assert h.fire();
+    assert tap(h.consumed(),false,FOLDER,FOLDER,1200)==NONE;
+    h.down(false, TOGGLE);
+    assert !h.fire();
+    h.down(true, FOLDER);
+    h.cancel();
+    assert !h.fire();
+    h.down(true, 4);
+    assert !h.fire();
+    System.out.println("31 assertions passed");
+  }
+}
