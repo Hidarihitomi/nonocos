@@ -1,3 +1,13 @@
+-dontwarn io.github.libxposed.annotation.**
+
+# 保留 libxposed 模块入口，并在混淆后重写 java_init.list
+-adaptresourcefilecontents META-INF/xposed/java_init.list
+-keep,allowoptimization,allowobfuscation public class * extends io.github.libxposed.api.XposedModule {
+    public <init>();
+}
+
+# 激活状态仓库通过框架服务回调，不需要反射保留
+-keep class io.github.libxposed.service.** { *; }
 # Xposed entry class must match META-INF/xposed/java_init.list.
 -keep class com.xixi.nocos.hook.CosaModule { *; }
 -keep class com.xixi.nocos.hook.ScreenshotFixModule { *; }

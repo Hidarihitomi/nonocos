@@ -1,8 +1,8 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         google()
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 
@@ -14,19 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-plugins {
-    id("com.highcapable.gropify") version "1.0.2"
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
-
-gropify {
-    rootProject {
-        common {
-            isEnabled = false
-        }
-    }
-}
-
-rootProject.name = "nocos"
-
+rootProject.name = "ModuleUI"
 include(":app")
