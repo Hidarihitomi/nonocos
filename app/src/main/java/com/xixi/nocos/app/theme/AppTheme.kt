@@ -65,7 +65,7 @@ fun resolveAccentColor(context: Context, palette: AccentPalette, dark: Boolean):
 
 /** 与强调色搭配的前景内容色。 */
 fun onAccentColor(accent: Color): Color =
-    if (accent.luminance() > 0.55f) Color(0xFF1A1A1A) else Color.White
+    if (accent.luminance() > 0.20f) Color(0xFF1A1A1A) else Color.White
 
 /**
  * 只替换强调色相关角色，保留 COUI 预设的表面、文字与卡片色。

@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** 小型配置仓库，演示 COUI 开关与持久化。 */
+/** 仅保存应用界面的本地偏好。 */
 class SettingsStore(context: Context) {
 
     private val prefs = context.applicationContext
@@ -17,9 +17,6 @@ class SettingsStore(context: Context) {
 
     private val mutableShowTargets = MutableStateFlow(prefs.getBoolean(KEY_SHOW_TARGETS, true))
     val showTargets: StateFlow<Boolean> = mutableShowTargets.asStateFlow()
-
-    private val mutableSampleFeature = MutableStateFlow(prefs.getBoolean(KEY_SAMPLE_FEATURE, false))
-    val sampleFeature: StateFlow<Boolean> = mutableSampleFeature.asStateFlow()
 
     private val mutableDetailedDiagnostics = MutableStateFlow(prefs.getBoolean(KEY_DETAILED_DIAGNOSTICS, false))
     val detailedDiagnostics: StateFlow<Boolean> = mutableDetailedDiagnostics.asStateFlow()
@@ -38,11 +35,6 @@ class SettingsStore(context: Context) {
     fun setShowTargets(value: Boolean) {
         mutableShowTargets.value = value
         prefs.edit().putBoolean(KEY_SHOW_TARGETS, value).apply()
-    }
-
-    fun setSampleFeature(value: Boolean) {
-        mutableSampleFeature.value = value
-        prefs.edit().putBoolean(KEY_SAMPLE_FEATURE, value).apply()
     }
 
     fun setDetailedDiagnostics(value: Boolean) {
@@ -64,7 +56,6 @@ class SettingsStore(context: Context) {
         const val PREFS_NAME = "moduleui_config"
         const val KEY_GLASS_TOP_BAR = "glass_top_bar"
         const val KEY_SHOW_TARGETS = "show_targets"
-        const val KEY_SAMPLE_FEATURE = "sample_feature"
         const val KEY_DETAILED_DIAGNOSTICS = "detailed_diagnostics"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_ACCENT_ID = "accent_id"

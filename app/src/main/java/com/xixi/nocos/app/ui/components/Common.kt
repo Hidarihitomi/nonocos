@@ -1,85 +1,121 @@
 package com.xixi.nocos.app.ui.components
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.itos.coui.button.Button
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.icon.Icon
+import com.itos.coui.icons.CouiIcons
+import com.itos.coui.input.CouiHapticFeedback
+import com.itos.coui.input.performCouiHapticFeedback
 import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Item
+import com.itos.coui.shape.CouiShape
 import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
+import com.itos.coui.theme.CouiTheme
 
-/** 普通信息行：左侧标题，右侧值（设计稿右对齐）。 */
+private val entryIconSize = 36.dp
+
 @Composable
-fun InfoRow(
-    title: String,
-    value: String,
-    valueColor: Color? = null,
-) {
-    val colors = CouiPageDefaults.themeColors()
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(
-            text = title,
-            style = TextStyle(color = colors.title, fontSize = 16.sp),
-            modifier = Modifier.weight(1f),
-        )
-        BasicText(
-            text = value,
-            style = TextStyle(color = valueColor ?: colors.summary, fontSize = 15.sp),
-        )
-    }
+fun EntryDivider() {
+    Divider(startIndent = CouiPageDefaults.rowPadding + entryIconSize + CouiPageDefaults.iconSpacing)
 }
 
-/** 只有标题和说明的说明行，用于步骤、提示。 */
 @Composable
-fun NoteRow(
+fun EntryRow(
     title: String,
     summary: String,
+    icon: ImageVector? = null,
+    tint: Color = CouiTheme.colorScheme.accent,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
 ) {
     val colors = CouiPageDefaults.themeColors()
     Item(
-        title = {
-            Text(
-                text = title,
-                kind = CouiTextKind.ItemTitle,
-                color = colors.title,
+        iconSize = entryIconSize,
+        icon = if (icon == null) null else ({
+            Box(
+                Modifier.fillMaxSize().background(tint, CouiShape(11.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Modifier.size(22.dp), imageVector = icon, contentDescription = null, tint = Color.White)
+            }
+        }),
+        title = { Text(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
+        summary = { Text(text = summary, kind = CouiTextKind.ItemSummary, color = colors.summary) },
+        trailing = {
+            Icon(
+                modifier = Modifier.padding(start = 12.dp).size(18.dp),
+                imageVector = CouiIcons.Filled.Next,
+                contentDescription = null,
+                tint = colors.disabled,
             )
         },
-        summary = {
+        enabled = enabled,
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun InfoRow(title: String, value: String) {
+    Item(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        title = { Text(text = title, kind = CouiTextKind.ItemTitle) },
+        trailing = {
+            // 限制右侧长版本号和进程名占用的宽度，给标题保留空间。
             Text(
-                text = summary,
-                kind = CouiTextKind.ItemSummary,
-                color = colors.summary,
+                modifier = Modifier.fillMaxWidth(0.58f),
+                text = value,
+                kind = CouiTextKind.ItemValue,
+                textAlign = TextAlign.End,
+                color = CouiTheme.colorScheme.onSurfaceVariant,
             )
         },
     )
 }
 
-/** 整行开关：彩色图标底 + 标题/说明 + 开关（设计稿）。 */
+@Composable
+fun NoteRow(title: String, summary: String) {
+    Item(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        title = { Text(text = title, kind = CouiTextKind.ItemTitle) },
+        summary = { Text(text = summary, kind = CouiTextKind.ItemSummary, color = CouiTheme.colorScheme.onSurfaceVariant) },
+    )
+}
+
 @Composable
 fun SwitchRow(
     title: String,
@@ -126,52 +162,56 @@ fun SwitchRow(
     }
 }
 
-/** 可点击的链接行，带一个外部链接图标。 */
 @Composable
-fun LinkRow(
+fun PreferenceSwitchRow(
     title: String,
     summary: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val colors = CouiPageDefaults.themeColors()
+    val interaction = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    // 整行仅暴露一个开关语义。拖动交给 COUI，普通点击由整行提交。
     Item(
-        onClick = onClick,
-        title = {
-            Text(
-                text = title,
-                kind = CouiTextKind.ItemTitle,
-                color = colors.title,
-            )
-        },
-        summary = {
-            Text(
-                text = summary,
-                kind = CouiTextKind.ItemSummary,
-                color = colors.summary,
-            )
-        },
+        modifier = Modifier
+            .couiButtonFeedback(interactionSource = interaction, enabled = enabled, list = true)
+            .toggleable(checked, interaction, indication = null, enabled = enabled, role = Role.Switch) {
+                view.performCouiHapticFeedback(CouiHapticFeedback.Switch)
+                onCheckedChange(it)
+            },
+        title = { Text(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
+        summary = { Text(text = summary, kind = CouiTextKind.ItemSummary, color = if (enabled) colors.summary else colors.disabled) },
         trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(4.dp))
-                Icon(
-                    modifier = Modifier.width(20.dp),
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.summary,
-                )
-            }
+            Switch(
+                modifier = Modifier.padding(start = 12.dp),
+                checked = checked,
+                onCheckedChange = null,
+                onDragCheckedChange = onCheckedChange,
+                enabled = enabled,
+                interactionSource = interaction,
+            )
         },
     )
 }
 
-/** 页面大标题（设计稿：左对齐大字）。 */
 @Composable
-fun PageTitle(title: String) {
-    val colors = CouiPageDefaults.themeColors()
-    BasicText(
-        text = title,
-        style = TextStyle(color = colors.title, fontSize = 32.sp, fontWeight = FontWeight.Bold),
-        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 10.dp),
-    )
+fun ActionButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Button(
+        modifier = modifier,
+        enabled = enabled,
+        onClick = onClick,
+        style = if (primary) CouiButtonStyle.Primary else CouiButtonStyle.Secondary,
+        colors = if (primary) CouiButtonDefaults.primaryColors().copy(content = CouiTheme.colorScheme.onAccent)
+            else CouiButtonDefaults.secondaryColors(),
+    ) {
+        Text(text = label, kind = CouiTextKind.Button)
+    }
 }

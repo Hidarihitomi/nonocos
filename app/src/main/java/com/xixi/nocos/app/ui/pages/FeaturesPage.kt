@@ -12,31 +12,22 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,23 +35,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CropFree
@@ -70,7 +53,6 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
-import com.itos.coui.icon.Icon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Group
@@ -84,7 +66,6 @@ import com.xixi.nocos.common.LauncherMenuConfig
 import com.xixi.nocos.common.MultiAppConfig
 import com.xixi.nocos.common.NetworkConfig
 import com.xixi.nocos.common.OrderConfig
-import com.xixi.nocos.common.OrderRules
 import com.xixi.nocos.common.PermissionManagerConfig
 import com.xixi.nocos.common.ScreenshotFixConfig
 import com.xixi.nocos.common.ScreenRecorderConfig
@@ -92,7 +73,9 @@ import com.xixi.nocos.common.SpoofConfig
 import com.xixi.nocos.common.ThemeVipConfig
 import com.xixi.nocos.app.activation.ActivationRepository
 import com.xixi.nocos.app.activation.ActivationState
-import com.xixi.nocos.app.ui.components.PageTitle
+import com.xixi.nocos.app.ui.components.EntryDivider
+import com.xixi.nocos.app.ui.components.EntryRow
+import com.xixi.nocos.app.ui.components.FeatureScaffold
 import com.xixi.nocos.app.ui.components.NoteRow
 import com.xixi.nocos.app.ui.components.SwitchRow
 
@@ -145,20 +128,11 @@ private val networkItems = listOf(
 // 原版排序开关保存成功不弹提示
 private val orderItem = BoolItem(OrderConfig.remotePrefsGroup, OrderConfig.prefsKeyEnabled, "状态栏图标排序", "打开后可自定义图标顺序", savedTip = null)
 
-private val orderLabels = mapOf(
-    "logging" to "日志／调试", "hotspot" to "热点", "data_saver" to "流量节省", "cast" to "投屏",
-    "vpn" to "VPN", "nfc" to "NFC", "headset" to "耳机", "alarm_clock" to "闹钟",
-    "volume" to "声音模式", "bluetooth" to "蓝牙", "location" to "定位", "rotate" to "旋转锁定",
-    "managed_profile" to "工作资料", "mute" to "静音", "network_speed" to "网速",
-    "zen" to "勿扰模式", "mobile" to "移动信号", "nosim_all" to "无 SIM 卡", "wifi" to "Wi-Fi",
-    "dynamic_info" to "动态信息", "airplane" to "飞行模式",
-)
-
 private data class Category(val id: String, val title: String, val targetPackage: String, val icon: ImageVector, val tint: Color)
 
 private val categories = listOf(
     Category("systemui", "系统界面", OrderConfig.targetPackageName, Icons.Rounded.Tune, Color(0xFF3B6BFF)),
-    Category("screenshot", "截屏&录屏", ScreenshotFixConfig.targetPackageName + " · " + ScreenRecorderConfig.targetPackageName, Icons.Rounded.CropFree, Color(0xFFFF9F43)),
+    Category("screenshot", "截屏与录屏", ScreenshotFixConfig.targetPackageName + " · " + ScreenRecorderConfig.targetPackageName, Icons.Rounded.CropFree, Color(0xFFFF9F43)),
     Category("launcher", "桌面", LauncherMenuConfig.targetPackageName, Icons.Rounded.GridView, Color(0xFF4E8CFF)),
     Category("theme", "主题商店", ThemeVipConfig.targetPackageName, Icons.Rounded.Palette, Color(0xFFD45BFF)),
     Category("game", "游戏助手", GameStartAnimationConfig.targetPackageName, Icons.Rounded.SportsEsports, Color(0xFF7C5CFF)),
@@ -168,7 +142,7 @@ private val categories = listOf(
 )
 
 @Composable
-fun FeaturesPage(innerPadding: PaddingValues) {
+fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
     val context = LocalContext.current
     val repository = ActivationRepository.instance
     val activation by repository.state.collectAsState()
@@ -177,7 +151,6 @@ fun FeaturesPage(innerPadding: PaddingValues) {
     val bools = remember { mutableStateMapOf<String, Boolean>() }
     var spoofInput by remember { mutableStateOf(SpoofConfig.defaultFakePrjname) }
     var spoofSynced by remember { mutableStateOf(SpoofConfig.defaultFakePrjname) }
-    var order by remember { mutableStateOf(OrderConfig.defaultOrder) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var subpage by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -196,7 +169,6 @@ fun FeaturesPage(innerPadding: PaddingValues) {
         // 原版：重连时保留未保存编辑，仅当输入为空或等于上次同步值才覆盖
         if (spoofInput.isBlank() || spoofInput == spoofSynced) spoofInput = savedSpoof
         spoofSynced = savedSpoof
-        order = OrderRules.parse(prefs(OrderConfig.remotePrefsGroup)?.getString(OrderConfig.prefsKeyOrder, ""))
     }
 
     BackHandler(enabled = subpage != null) { subpage = null }
@@ -231,37 +203,7 @@ fun FeaturesPage(innerPadding: PaddingValues) {
         }
     }
 
-    @Composable
-    fun EntryRow(title: String, summary: String, onClick: () -> Unit) {
-        Item(
-            onClick = onClick,
-            title = { Text(text = title, kind = CouiTextKind.ItemTitle, color = colors.title) },
-            summary = { Text(text = summary, kind = CouiTextKind.ItemSummary, color = colors.summary) },
-            trailing = { Icon(imageVector = Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.summary, modifier = Modifier.size(22.dp)) },
-        )
-    }
-
-    AnimatedContent(
-        targetState = category to subpage,
-        transitionSpec = {
-            fun depth(state: Pair<String?, String?>) = when {
-                state.second != null -> 2
-                state.first != null -> 1
-                else -> 0
-            }
-            val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
-            (slideInHorizontally(tween(320)) { it / 3 * dir } + fadeIn(tween(320))) togetherWith
-                (slideOutHorizontally(tween(320)) { -it / 3 * dir } + fadeOut(tween(200)))
-        },
-        label = "features",
-    ) { (pageCategory, pageSubpage) ->
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().consumeWindowInsets(innerPadding),
-        contentPadding = innerPadding,
-    ) {
-        if (pageCategory == null) {
-            item { PageTitle("功能") }
-        }
+    fun LazyListScope.featureItems(pageCategory: String?, pageSubpage: String?) {
         if (!connected) {
             item {
                 Group(title = "状态", colors = colors) {
@@ -277,95 +219,16 @@ fun FeaturesPage(innerPadding: PaddingValues) {
             item {
                 Group(colors = colors) {
                     categories.forEachIndexed { index, cat ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable { category = cat.id }
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(cat.tint),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = cat.icon,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(26.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                BasicText(
-                                    text = cat.title,
-                                    style = TextStyle(color = colors.title, fontSize = 17.sp, fontWeight = FontWeight.Medium),
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                BasicText(
-                                    text = cat.targetPackage,
-                                    style = TextStyle(color = colors.summary, fontSize = 13.sp),
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = colors.summary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        if (index < categories.lastIndex) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(start = 74.dp, end = 16.dp)
-                                    .height(0.6.dp).background(colors.summary.copy(alpha = 0.18f)),
-                            )
-                        }
+                        if (index > 0) EntryDivider()
+                        EntryRow(cat.title, cat.targetPackage, cat.icon, cat.tint) { category = cat.id }
                     }
                 }
             }
-        } else {
-            val cat = categories.first { it.id == pageCategory }
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape)
-                            .background(colors.summary.copy(alpha = 0.14f))
-                            .clickable { if (pageSubpage != null) subpage = null else category = null },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "返回",
-                            tint = colors.title,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Column(modifier = Modifier.padding(start = 4.dp)) {
-                        BasicText(
-                            text = when (pageSubpage) {
-                                "spoof" -> "游戏云控伪装"
-                                "order" -> "图标排序"
-                                else -> cat.title
-                            },
-                            style = TextStyle(color = colors.title, fontSize = 30.sp, fontWeight = FontWeight.Bold),
-                        )
-                        BasicText(
-                            text = when (pageSubpage) {
-                                "spoof" -> SpoofConfig.targetPackageName
-                                "order" -> "长按右侧手柄拖动，松手自动保存"
-                                else -> cat.targetPackage
-                            },
-                            style = TextStyle(color = colors.summary, fontSize = 13.sp),
-                        )
-                    }
-                }
-            }
+        } else if (pageSubpage == null) {
+            item { Footer(text = categories.first { it.id == pageCategory }.targetPackage) }
         }
         if (pageSubpage == "spoof") item {
+            Footer(text = SpoofConfig.targetPackageName)
             Group(title = "游戏云控伪装", colors = colors) {
                 NoteRow(title = "伪装系统机型代码", summary = "让云控按指定机型下发配置。")
                 NoteRow(title = "当前生效：$spoofSynced", summary = "输入机型代码")
@@ -428,110 +291,7 @@ fun FeaturesPage(innerPadding: PaddingValues) {
                 NoteRow(title = "随时可恢复", summary = "清空输入并保存即可还原默认机型")
             }
         }
-        if (pageSubpage == "order") item {
-            val rowHeight = 52.dp
-            val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
-            var draggingSlot by remember { mutableStateOf<String?>(null) }
-            var dragOffset by remember { mutableFloatStateOf(0f) }
-            var orderAtDragStart by remember { mutableStateOf<List<String>>(emptyList()) }
-            Group(title = "系统图标（从前到后）", footer = "长按右侧手柄并上下拖动即可调整顺序，松手后自动保存。", colors = colors) {
-                order.forEachIndexed { index, slot ->
-                    val dragging = draggingSlot == slot
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().height(rowHeight)
-                            .zIndex(if (dragging) 1f else 0f)
-                            .graphicsLayer {
-                                translationY = if (dragging) dragOffset else 0f
-                                alpha = if (dragging) 0.85f else 1f
-                            }
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        Text(
-                            text = "${index + 1}. ${orderLabels[slot] ?: slot}",
-                            kind = CouiTextKind.ItemTitle,
-                            color = colors.title,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "≡",
-                            kind = CouiTextKind.ItemTitle,
-                            color = colors.summary.copy(alpha = if (connected) 1f else 0.4f),
-                            modifier = Modifier
-                                .alpha(if (connected) 1f else 0.4f)
-                                .pointerInput(slot, connected) {
-                                    if (!connected) return@pointerInput
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = {
-                                            draggingSlot = slot
-                                            dragOffset = 0f
-                                            orderAtDragStart = order
-                                        },
-                                        onDragEnd = {
-                                            val changed = order != orderAtDragStart
-                                            draggingSlot = null
-                                            dragOffset = 0f
-                                            if (changed) {
-                                                val ok = prefs(OrderConfig.remotePrefsGroup)?.edit()
-                                                    ?.putString(OrderConfig.prefsKeyOrder, OrderRules.encode(order))?.commit() == true
-                                                if (!ok) {
-                                                    order = orderAtDragStart
-                                                    toast("保存失败，请稍后重试")
-                                                }
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            order = orderAtDragStart
-                                            draggingSlot = null
-                                            dragOffset = 0f
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragOffset += dragAmount.y
-                                            var idx = order.indexOf(slot)
-                                            while (dragOffset > rowHeightPx && idx < order.lastIndex) {
-                                                order = order.toMutableList().also {
-                                                    val tmp = it[idx]; it[idx] = it[idx + 1]; it[idx + 1] = tmp
-                                                }
-                                                idx++
-                                                dragOffset -= rowHeightPx
-                                            }
-                                            while (dragOffset < -rowHeightPx && idx > 0) {
-                                                order = order.toMutableList().also {
-                                                    val tmp = it[idx]; it[idx] = it[idx - 1]; it[idx - 1] = tmp
-                                                }
-                                                idx--
-                                                dragOffset += rowHeightPx
-                                            }
-                                        },
-                                    )
-                                }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
-                }
-                Item(
-                    onClick = if (connected) ({
-                        val ok = prefs(OrderConfig.remotePrefsGroup)?.edit()
-                            ?.putString(OrderConfig.prefsKeyOrder, OrderRules.encode(OrderConfig.defaultOrder))?.commit() == true
-                        if (ok) {
-                            order = OrderConfig.defaultOrder
-                            toast("已保存")
-                        } else {
-                            toast("保存失败，请稍后重试")
-                        }
-                    }) else null,
-                    title = {
-                        Text(
-                            text = "还原默认顺序",
-                            kind = CouiTextKind.ItemTitle,
-                            color = colors.title.copy(alpha = if (connected) 1f else 0.4f),
-                        )
-                    },
-                )
-            }
-            Footer(text = "排序作用于状态栏左侧的系统图标分组。修改后会在系统界面下次启动时生效，不会重启手机。")
-        }
+        if (pageSubpage == "order") item { IconOrderPage(activation) }
         if (pageSubpage == null && pageCategory == "screenshot") item { BoolGroup("区域截屏", screenshotItems.take(1)); BoolGroup("录屏", screenshotItems.drop(1)) }
         if (pageSubpage == null && pageCategory == "launcher") item { BoolGroup("桌面菜单", launcherItems.take(1)); BoolGroup("最近任务", launcherItems.drop(1)) }
         if (pageSubpage == null && pageCategory == "theme") item { BoolGroup("会员功能", themeItems) }
@@ -590,5 +350,34 @@ fun FeaturesPage(innerPadding: PaddingValues) {
         }
         item { Spacer(Modifier.height(8.dp)) }
     }
-}
+
+    AnimatedContent(
+        targetState = category to subpage,
+        transitionSpec = {
+            fun depth(state: Pair<String?, String?>) = when {
+                state.second != null -> 2
+                state.first != null -> 1
+                else -> 0
+            }
+            val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
+            (slideInHorizontally(tween(320)) { it / 3 * dir } + fadeIn(tween(320))) togetherWith
+                (slideOutHorizontally(tween(320)) { -it / 3 * dir } + fadeOut(tween(200)))
+        },
+        label = "features",
+    ) { (pageCategory, pageSubpage) ->
+        val categoryInfo = categories.firstOrNull { it.id == pageCategory }
+        val title = when (pageSubpage) {
+            "spoof" -> "游戏云控伪装"
+            "order" -> "图标排序"
+            else -> categoryInfo?.title ?: "功能"
+        }
+        val back: (() -> Unit)? = when {
+            pageSubpage != null -> ({ subpage = null })
+            pageCategory != null -> ({ category = null })
+            else -> null
+        }
+        FeatureScaffold(title, glass, innerPadding, back) {
+            featureItems(pageCategory, pageSubpage)
+        }
     }
+}
