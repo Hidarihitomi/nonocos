@@ -2,27 +2,12 @@ package com.xixi.nocos.app.ui.pages
 
 import android.content.SharedPreferences
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,34 +16,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.CropFree
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.SportsEsports
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import com.itos.coui.icons.CouiIcons
 import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.layout.Divider
 import com.itos.coui.layout.Footer
 import com.itos.coui.layout.Group
-import com.itos.coui.layout.Item
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text
+import com.itos.coui.navigation3.CouiBackPreset
+import com.itos.coui.navigation3.PredictiveBackNavDisplay
+import com.itos.coui.textfield.TextField
+import com.itos.coui.theme.CouiColor
+import com.itos.coui.theme.CouiTheme
+import com.xixi.nocos.app.activation.ActivationRepository
+import com.xixi.nocos.app.activation.ActivationState
+import com.xixi.nocos.app.ui.components.ActionButton
+import com.xixi.nocos.app.ui.components.EntryDivider
+import com.xixi.nocos.app.ui.components.EntryRow
+import com.xixi.nocos.app.ui.components.ExpandableEntry
+import com.xixi.nocos.app.ui.components.FeatureScaffold
+import com.xixi.nocos.app.ui.components.InfoRow
+import com.xixi.nocos.app.ui.components.NoteRow
+import com.xixi.nocos.app.ui.components.SwitchRow
 import com.xixi.nocos.common.GameBrightnessConfig
 import com.xixi.nocos.common.GameStartAnimationConfig
 import com.xixi.nocos.common.KeyboardConfig
@@ -67,17 +57,10 @@ import com.xixi.nocos.common.MultiAppConfig
 import com.xixi.nocos.common.NetworkConfig
 import com.xixi.nocos.common.OrderConfig
 import com.xixi.nocos.common.PermissionManagerConfig
-import com.xixi.nocos.common.ScreenshotFixConfig
 import com.xixi.nocos.common.ScreenRecorderConfig
+import com.xixi.nocos.common.ScreenshotFixConfig
 import com.xixi.nocos.common.SpoofConfig
 import com.xixi.nocos.common.ThemeVipConfig
-import com.xixi.nocos.app.activation.ActivationRepository
-import com.xixi.nocos.app.activation.ActivationState
-import com.xixi.nocos.app.ui.components.EntryDivider
-import com.xixi.nocos.app.ui.components.EntryRow
-import com.xixi.nocos.app.ui.components.FeatureScaffold
-import com.xixi.nocos.app.ui.components.NoteRow
-import com.xixi.nocos.app.ui.components.SwitchRow
 
 private data class BoolItem(
     val group: String,
@@ -130,24 +113,36 @@ private val orderItem = BoolItem(OrderConfig.remotePrefsGroup, OrderConfig.prefs
 
 private data class Category(val id: String, val title: String, val targetPackage: String, val icon: ImageVector, val tint: Color)
 
-private val categories = listOf(
-    Category("systemui", "系统界面", OrderConfig.targetPackageName, Icons.Rounded.Tune, Color(0xFF3B6BFF)),
-    Category("screenshot", "截屏与录屏", ScreenshotFixConfig.targetPackageName + " · " + ScreenRecorderConfig.targetPackageName, Icons.Rounded.CropFree, Color(0xFFFF9F43)),
-    Category("launcher", "桌面", LauncherMenuConfig.targetPackageName, Icons.Rounded.GridView, Color(0xFF4E8CFF)),
-    Category("theme", "主题商店", ThemeVipConfig.targetPackageName, Icons.Rounded.Palette, Color(0xFFD45BFF)),
-    Category("game", "游戏助手", GameStartAnimationConfig.targetPackageName, Icons.Rounded.SportsEsports, Color(0xFF7C5CFF)),
-    Category("keyboard", "小布输入法", KeyboardConfig.targetPackageName, Icons.Rounded.Keyboard, Color(0xFF18BFA3)),
-    Category("permission", "权限管理", PermissionManagerConfig.securityPermissionPackage, Icons.Rounded.VerifiedUser, Color(0xFFFF6B6B)),
-    Category("multiapp", "应用分身", MultiAppConfig.targetPackageName, Icons.Rounded.ContentCopy, Color(0xFF2FA4FF)),
-)
+@Composable
+private fun featureCategories(): List<Category> {
+    val dark = CouiTheme.isDark
+    val blue = if (dark) CouiColor.Night.BLUE else CouiColor.Day.BLUE
+    val orange = if (dark) CouiColor.Night.ORANGE else CouiColor.Day.ORANGE
+    val green = if (dark) CouiColor.Night.GREEN else CouiColor.Day.GREEN
+    val cyan = if (dark) CouiColor.Night.CYAN_BLUE else CouiColor.Day.CYAN_BLUE
+    val red = if (dark) CouiColor.Night.RED else CouiColor.Day.RED
+    return listOf(
+        Category("systemui", "系统界面", OrderConfig.targetPackageName, CouiIcons.Filled.GridSliders, blue),
+        Category("screenshot", "截屏与录屏", ScreenshotFixConfig.targetPackageName + " · " + ScreenRecorderConfig.targetPackageName, CouiIcons.Filled.Scan, orange),
+        Category("launcher", "桌面", LauncherMenuConfig.targetPackageName, CouiIcons.Filled.Grid, cyan),
+        Category("theme", "主题商店", ThemeVipConfig.targetPackageName, CouiIcons.Filled.WandSpark, red),
+        Category("game", "游戏助手", GameStartAnimationConfig.targetPackageName, CouiIcons.Filled.Gamepad, blue),
+        Category("keyboard", "小布输入法", KeyboardConfig.targetPackageName, CouiIcons.Outlined.Keyboard, green),
+        Category("permission", "权限管理", PermissionManagerConfig.securityPermissionPackage, CouiIcons.Filled.ShieldUser, orange),
+        Category("multiapp", "应用分身", MultiAppConfig.targetPackageName, CouiIcons.Filled.PhoneStack, cyan),
+    )
+}
+
+private data class FeatureRoute(val category: String? = null, val subpage: String? = null)
 
 @Composable
-fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
+fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean, active: Boolean) {
     val context = LocalContext.current
     val repository = ActivationRepository.instance
     val activation by repository.state.collectAsState()
     val connected = activation is ActivationState.Active
     val colors = CouiPageDefaults.themeColors()
+    val categories = featureCategories()
     val bools = remember { mutableStateMapOf<String, Boolean>() }
     var spoofInput by remember { mutableStateOf(SpoofConfig.defaultFakePrjname) }
     var spoofSynced by remember { mutableStateOf(SpoofConfig.defaultFakePrjname) }
@@ -171,18 +166,14 @@ fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
         spoofSynced = savedSpoof
     }
 
-    BackHandler(enabled = subpage != null) { subpage = null }
-    BackHandler(enabled = subpage == null && category != null) { category = null }
-
     @Composable
     fun BoolGroup(title: String, items: List<BoolItem>, footer: String? = null) {
         Group(title = title, footer = footer, colors = colors) {
-            items.forEach { item ->
+            items.forEachIndexed { index, item ->
+                if (index > 0) Divider()
                 val oldDialog = bools[id(permissionItems[0])] == true
                 val isAlwaysAllow = item.key == PermissionManagerConfig.prefsKeyAlwaysAllow
                 SwitchRow(
-                    icon = categories.firstOrNull { it.id == category }?.icon,
-                    tint = categories.firstOrNull { it.id == category }?.tint ?: Color(0xFF3B6BFF),
                     title = item.title,
                     summary = if (isAlwaysAllow && oldDialog) "旧版弹窗本身已包含「始终允许」，此开关暂不生效。" else item.summary,
                     checked = bools[id(item)] ?: false,
@@ -231,63 +222,41 @@ fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
             Footer(text = SpoofConfig.targetPackageName)
             Group(title = "游戏云控伪装", colors = colors) {
                 NoteRow(title = "伪装系统机型代码", summary = "让云控按指定机型下发配置。")
-                NoteRow(title = "当前生效：$spoofSynced", summary = "输入机型代码")
-                Item(
-                    title = { Text(text = "机型代码", kind = CouiTextKind.ItemTitle, color = colors.title) },
-                    summary = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                    .background(colors.summary.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 10.dp),
-                            ) {
-                                if (spoofInput.isEmpty()) {
-                                    Text(text = "输入机型代码", kind = CouiTextKind.ItemSummary, color = colors.summary)
-                                }
-                                BasicTextField(
-                                    value = spoofInput,
-                                    onValueChange = { spoofInput = it },
-                                    enabled = connected,
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    textStyle = TextStyle(color = colors.title, fontSize = 16.sp),
-                                    cursorBrush = SolidColor(colors.title),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            Text(
-                                text = "保存并应用",
-                                kind = CouiTextKind.ItemTitle,
-                                color = colors.title.copy(alpha = if (connected) 1f else 0.4f),
-                                modifier = Modifier.clickable(enabled = connected) {
-                                    val p = prefs(SpoofConfig.remotePrefsGroup)
-                                    if (p == null) {
-                                        toast("Xposed Service 未连接，暂时无法保存")
-                                    } else {
-                                        val v = spoofInput.trim()
-                                        val ok = if (v.isEmpty()) p.edit().remove(SpoofConfig.prefsKeyFakePrjname).commit()
-                                        else p.edit().putString(SpoofConfig.prefsKeyFakePrjname, v).commit()
-                                        if (ok) {
-                                            val effective = v.ifEmpty { SpoofConfig.defaultFakePrjname }
-                                            spoofInput = effective
-                                            spoofSynced = effective
-                                            toast("已保存，下次查询机型代码时生效。")
-                                        } else {
-                                            toast("保存失败，请稍后重试")
-                                        }
-                                    }
-                                }.padding(8.dp),
-                            )
-                        }
-                    },
+                Divider()
+                InfoRow("当前生效", if (connected) spoofSynced else "—")
+                Divider()
+                TextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = "机型代码",
+                    placeholder = "输入机型代码",
+                    value = spoofInput,
+                    onValueChange = { spoofInput = it },
+                    enabled = connected,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 )
+            }
+            ActionButton("保存并应用", Modifier.fillMaxWidth().padding(16.dp), enabled = connected) {
+                val p = prefs(SpoofConfig.remotePrefsGroup)
+                if (p == null) {
+                    toast("Xposed Service 未连接，暂时无法保存")
+                } else {
+                    val v = spoofInput.trim()
+                    val ok = if (v.isEmpty()) p.edit().remove(SpoofConfig.prefsKeyFakePrjname).commit()
+                    else p.edit().putString(SpoofConfig.prefsKeyFakePrjname, v).commit()
+                    if (ok) {
+                        val effective = v.ifEmpty { SpoofConfig.defaultFakePrjname }
+                        spoofInput = effective
+                        spoofSynced = effective
+                        toast("已保存，下次查询机型代码时生效。")
+                    } else {
+                        toast("保存失败，请稍后重试")
+                    }
+                }
             }
             Footer(text = "输入设备型号代码。配置变化只更新后续机型查询；已有云控缓存不会自动清除或重新下载")
             Group(title = "关于此功能", colors = colors) {
                 NoteRow(title = "不影响系统运行", summary = "仅改动机型标识，不修改系统文件")
+                Divider()
                 NoteRow(title = "随时可恢复", summary = "清空输入并保存即可还原默认机型")
             }
         }
@@ -313,9 +282,8 @@ fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
                         } else toast("保存失败，请稍后重试")
                     },
                 )
-                if (bools[id(spoofItem)] == true) {
-                    EntryRow("云控伪装设置", "输入机型代码") { subpage = "spoof" }
-                }
+                val showEditor = bools[id(spoofItem)] == true
+                ExpandableEntry(showEditor, "云控伪装设置", "输入机型代码") { subpage = "spoof" }
             }
             BoolGroup("游戏独立亮度", gameItems.drop(2))
             Footer(text = "已保存，下次进入游戏时生效。")
@@ -341,9 +309,7 @@ fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
                         } else toast("保存失败，请稍后重试")
                     },
                 )
-                if (bools[id(orderItem)] == true) {
-                    EntryRow("排序设置", "系统图标（从前到后）") { subpage = "order" }
-                }
+                OrderSettingsEntry(bools[id(orderItem)] == true) { subpage = "order" }
             }
             BoolGroup("网络图标", networkItems)
             Footer(text = "开关在系统界面启动时读取，修改后下次启动生效，不会重启手机。")
@@ -351,33 +317,39 @@ fun FeaturesPage(innerPadding: PaddingValues, glass: Boolean) {
         item { Spacer(Modifier.height(8.dp)) }
     }
 
-    AnimatedContent(
-        targetState = category to subpage,
-        transitionSpec = {
-            fun depth(state: Pair<String?, String?>) = when {
-                state.second != null -> 2
-                state.first != null -> 1
-                else -> 0
-            }
-            val dir = if (depth(targetState) >= depth(initialState)) 1 else -1
-            (slideInHorizontally(tween(320)) { it / 3 * dir } + fadeIn(tween(320))) togetherWith
-                (slideOutHorizontally(tween(320)) { -it / 3 * dir } + fadeOut(tween(200)))
-        },
-        label = "features",
-    ) { (pageCategory, pageSubpage) ->
-        val categoryInfo = categories.firstOrNull { it.id == pageCategory }
-        val title = when (pageSubpage) {
-            "spoof" -> "游戏云控伪装"
-            "order" -> "图标排序"
-            else -> categoryInfo?.title ?: "功能"
-        }
-        val back: (() -> Unit)? = when {
-            pageSubpage != null -> ({ subpage = null })
-            pageCategory != null -> ({ category = null })
-            else -> null
-        }
-        FeatureScaffold(title, glass, innerPadding, back) {
-            featureItems(pageCategory, pageSubpage)
+    val path = buildList {
+        add(FeatureRoute())
+        category?.let { id ->
+            add(FeatureRoute(id))
+            subpage?.let { add(FeatureRoute(id, it)) }
         }
     }
+    // Pager 预加载的导航条目可能在切换标签后复用，点击时读取当前可见的路由。
+    val visibleRoute by rememberUpdatedState(if (active) path.last() else null)
+    val back: () -> Unit = { if (subpage != null) subpage = null else category = null }
+    val entries = rememberDecoratedNavEntries(
+        backStack = path,
+        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator<FeatureRoute>()),
+    ) { route ->
+        NavEntry(route, contentKey = "feature/${route.category}/${route.subpage}") {
+            val title = when (route.subpage) {
+                "spoof" -> "游戏云控伪装"
+                "order" -> "图标排序"
+                else -> categories.firstOrNull { it.id == route.category }?.title ?: "功能"
+            }
+            val navigateUp: (() -> Unit)? = if (route.category == null) null else {
+                { if (route == visibleRoute) back() }
+            }
+            FeatureScaffold(title, glass, innerPadding, navigateUp) {
+                featureItems(route.category, route.subpage)
+            }
+        }
+    }
+    // Pager 在滑动过程中会同时挂载两页，只有当前页能接管系统返回手势。
+    PredictiveBackNavDisplay(
+        entries = entries,
+        preset = CouiBackPreset.AOSP,
+        backHandlerEnabled = active,
+        onBack = back,
+    )
 }

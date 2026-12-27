@@ -61,7 +61,6 @@ dependencies {
 
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
 
     // 现代 Xposed API：只编译期依赖，运行时由框架提供

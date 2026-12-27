@@ -1,6 +1,10 @@
 package com.xixi.nocos.app.ui.pages
 
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -9,15 +13,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,6 +45,7 @@ import com.itos.coui.theme.CouiTheme
 import com.xixi.nocos.app.activation.ActivationRepository
 import com.xixi.nocos.app.activation.ActivationState
 import com.xixi.nocos.app.ui.components.ActionButton
+import com.xixi.nocos.app.ui.components.ExpandableEntry
 import com.xixi.nocos.common.OrderConfig
 import com.xixi.nocos.common.OrderRules
 
@@ -50,6 +57,11 @@ private val orderLabels = mapOf(
     "zen" to "勿扰模式", "mobile" to "移动信号", "nosim_all" to "无 SIM 卡", "wifi" to "Wi-Fi",
     "dynamic_info" to "动态信息", "airplane" to "飞行模式",
 )
+
+@Composable
+internal fun OrderSettingsEntry(visible: Boolean, onClick: () -> Unit) {
+    ExpandableEntry(visible, "排序设置", "系统图标（从前到后）", onClick)
+}
 
 @Composable
 internal fun IconOrderPage(activation: ActivationState) {
@@ -86,20 +98,34 @@ private fun List<String>.move(from: Int, to: Int): List<String> = toMutableList(
 internal fun OrderRows(saved: List<String>, enabled: Boolean, onSave: (List<String>) -> Boolean) {
     val scheme = CouiTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val heights = remember { mutableMapOf<String, Int>() }
+    val heights = remember { mutableStateMapOf<String, Int>() }
+    val save by rememberUpdatedState(onSave)
     var order by remember(saved, enabled) { mutableStateOf(saved) }
     var moving by remember(saved, enabled) { mutableStateOf<String?>(null) }
-    var offset by remember { mutableFloatStateOf(0f) }
+    var dragTop by remember { mutableFloatStateOf(0f) }
+    val measured = order.all { it in heights }
+    var nextTop = 0f
     order.forEachIndexed { index, slot ->
+        val rowTop = nextTop
+        nextTop += heights[slot] ?: 0
         // 让手柄的输入节点随图标移动，跨行时不会因换位被销毁。
         key(slot) {
             val dragging = moving == slot
+            val canDrag = enabled && measured && (moving == null || dragging)
+            // 按每行的实测高度计算绝对位置，首次测量时直接就位。
+            var position by remember(measured) { mutableStateOf(Animatable(rowTop)) }
+            LaunchedEffect(position, rowTop, dragging) {
+                if (!dragging && position.value != rowTop) {
+                    position.animateTo(rowTop, spring(dampingRatio = 0.9f, stiffness = 560f))
+                }
+            }
+            val lift by animateFloatAsState(if (dragging) 1f else 0f, tween(150), label = "orderLift")
             Item(
                 modifier = Modifier
                     .onSizeChanged { heights[slot] = it.height }
-                    .zIndex(if (dragging) 1f else 0f)
-                    .graphicsLayer { translationY = if (dragging) offset else 0f }
-                    .background(if (dragging) scheme.accent.copy(alpha = 0.14f) else Color.Transparent)
+                    .zIndex(if (dragging) 2f else lift)
+                    .graphicsLayer { translationY = (if (dragging) dragTop else position.value) - rowTop }
+                    .background(scheme.accent.copy(alpha = 0.14f * lift))
                     .semantics(mergeDescendants = true) {
                         if (enabled) customActions = buildList {
                             if (index > 0) add(CustomAccessibilityAction("上移") { onSave(order.move(index, index - 1)) })
@@ -110,26 +136,29 @@ internal fun OrderRows(saved: List<String>, enabled: Boolean, onSave: (List<Stri
                 title = { Text(text = "${index + 1}. ${orderLabels[slot] ?: slot}", kind = CouiTextKind.ItemTitle) },
                 trailing = {
                     Box(
-                        Modifier.size(48.dp).pointerInput(slot, enabled, saved) {
-                            if (!enabled) return@pointerInput
+                        Modifier.size(48.dp).pointerInput(slot, canDrag, saved) {
+                            if (!canDrag) return@pointerInput
+                            fun release(commit: Boolean) {
+                                if (moving != slot) return
+                                // 松手、取消和保存失败均从手指最后的位置开始归位。
+                                position = Animatable(dragTop)
+                                if (!commit || (order != saved && !save(order))) order = saved
+                                moving = null
+                            }
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     moving = slot
-                                    offset = 0f
+                                    dragTop = position.value
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 },
-                                onDragCancel = {
-                                    order = saved
-                                    moving = null
-                                },
-                                onDragEnd = {
-                                    if (order != saved && !onSave(order)) order = saved
-                                    moving = null
-                                },
+                                onDragCancel = { release(commit = false) },
+                                onDragEnd = { release(commit = true) },
                                 onDrag = { change, amount ->
                                     change.consume()
-                                    offset += amount.y
+                                    dragTop += amount.y
                                     var from = order.indexOf(slot)
+                                    var offset = dragTop
+                                    for (i in 0 until from) offset -= heights.getValue(order[i])
                                     while (true) {
                                         val direction = if (offset > 0f) 1 else -1
                                         val to = from + direction

@@ -4,17 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -67,8 +69,9 @@ fun ModuleUiRoot() {
     val detailedDiagnostics by settings.detailedDiagnostics.collectAsStateWithLifecycle()
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
     val accentId by settings.accentId.collectAsStateWithLifecycle()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var current by rememberSaveable { mutableStateOf(Page.Tabs) }
+    // 切到设置并打开详情后，Pager 可能被移出组合树。保留功能页的路径和滚动位置。
+    val featureState = rememberSaveableStateHolder()
 
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -78,7 +81,13 @@ fun ModuleUiRoot() {
     val preset = if (dark) CouiPresets.Dark else CouiPresets.Light
     val palette by rememberUpdatedState(AccentPalettes.firstOrNull { it.id == accentId } ?: AccentPalettes.first())
     val customColor = palette.id != "coui"
-    val colors = if (customColor) preset.withAccent(resolveAccentColor(context, palette, dark)) else preset
+    val accent by animateColorAsState(
+        targetValue = resolveAccentColor(context, palette, dark),
+        animationSpec = tween(180),
+        label = "themeAccent",
+    )
+    // 切回经典蓝后恢复 COUI 原生色板，保留深色模式下专用的前景色。
+    val colors = if (customColor || accent != preset.accent) preset.withAccent(accent) else preset
     val window = LocalActivity.current?.window
     val view = LocalView.current
     SideEffect {
@@ -112,11 +121,13 @@ fun ModuleUiRoot() {
                 val open: (Page) -> Unit = { if (current == page) current = it }
                 if (page == Page.Tabs) {
                     TabScaffold(
-                        selected = selectedTab,
-                        onSelect = { selectedTab = it },
                         glass = glassTopBar,
                         home = { HomePage(activation, showTargets, repository::refresh) { openLsposedManager(context) } },
-                        features = { padding -> FeaturesPage(padding, glassTopBar) },
+                        features = { padding, active ->
+                            featureState.SaveableStateProvider("features") {
+                                FeaturesPage(padding, glassTopBar, active && current == Page.Tabs)
+                            }
+                        },
                         settings = { SettingsPage(open) },
                     )
                 } else {

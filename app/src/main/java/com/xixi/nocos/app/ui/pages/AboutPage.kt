@@ -13,7 +13,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.Dialog
@@ -43,7 +51,7 @@ fun AboutPage(detailedDiagnostics: Boolean, active: ActivationState.Active?) {
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var updateSummary by rememberSaveable { mutableStateOf("从 GitHub 检查最新版本") }
-    var available by rememberSaveable { mutableStateOf<String?>(null) }
+    var showRelease by rememberSaveable { mutableStateOf(false) }
     val dark = CouiTheme.isDark
     Group {
         InfoRow("版本号", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
@@ -51,8 +59,14 @@ fun AboutPage(detailedDiagnostics: Boolean, active: ActivationState.Active?) {
         EntryRow(
             title = "检查更新",
             summary = if (checking) "正在检查…" else updateSummary,
-            icon = CouiIcons.Filled.CloudData,
+            icon = CouiIcons.Filled.AppUpdate,
+            tint = Color.Unspecified,
             enabled = !checking,
+            showArrow = false,
+            modifier = Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                if (checking) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            },
         ) {
             if (!checking) {
                 checking = true
@@ -63,7 +77,7 @@ fun AboutPage(detailedDiagnostics: Boolean, active: ActivationState.Active?) {
                         tag.isNullOrBlank() -> "检查失败，点击重试"
                         tag.trimStart('v', 'V') == BuildConfig.VERSION_NAME.substringBefore('-') -> "已是最新版本"
                         else -> {
-                            available = tag
+                            showRelease = true
                             "GitHub 最新版本为 $tag"
                         }
                     }
@@ -92,18 +106,23 @@ fun AboutPage(detailedDiagnostics: Boolean, active: ActivationState.Active?) {
             InfoRow("运行中的目标", active?.let { "${it.runningTargets} 个进程" } ?: "未连接")
         }
     }
-    available?.let { tag ->
-        Dialog(
-            title = "查看发布版本",
-            message = "GitHub 最新版本为 $tag，当前版本为 ${BuildConfig.VERSION_NAME}。",
-            onDismissRequest = { available = null },
-            dismissAction = CouiDialogAction("取消", { available = null }),
-            confirmAction = CouiDialogAction("前往 GitHub", {
-                available = null
+    // 关闭时保留窗口与上一条版本说明，交由 COUI 播放退场动画。
+    Dialog(
+        visible = showRelease,
+        title = "查看发布版本",
+        message = "$updateSummary，当前版本为 ${BuildConfig.VERSION_NAME}。",
+        onDismissRequest = { showRelease = false },
+        dismissAction = CouiDialogAction("取消", { showRelease = false }),
+        confirmAction = CouiDialogAction(
+            text = "前往 GitHub",
+            onClick = {
+                showRelease = false
                 openUrl(context, "$REPO_URL/releases/latest")
-            }, style = CouiButtonStyle.Primary),
-        )
-    }
+            },
+            style = CouiButtonStyle.Primary,
+            colors = CouiButtonDefaults.primaryColors().copy(content = CouiTheme.colorScheme.onAccent),
+        ),
+    )
 }
 
 private fun latestTag(): String {

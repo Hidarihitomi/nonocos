@@ -1,35 +1,33 @@
 package com.xixi.nocos.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.itos.coui.button.Button
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
@@ -45,9 +43,31 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.switch.Switch
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text
+import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
+import com.xixi.nocos.app.theme.onAccentColor
 
 private val entryIconSize = 36.dp
+
+@Composable
+internal fun ExpandableSection(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(tween(220), expandFrom = Alignment.Top) + fadeIn(tween(160)),
+        exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(110)),
+        label = "expandableSection",
+    ) { content() }
+}
+
+@Composable
+internal fun ExpandableEntry(visible: Boolean, title: String, summary: String, onClick: () -> Unit) {
+    ExpandableSection(visible) {
+        Column {
+            Divider()
+            EntryRow(title, summary, enabled = visible, onClick = onClick)
+        }
+    }
+}
 
 @Composable
 fun EntryDivider() {
@@ -61,23 +81,28 @@ fun EntryRow(
     icon: ImageVector? = null,
     tint: Color = CouiTheme.colorScheme.accent,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    showArrow: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = CouiPageDefaults.themeColors()
     Item(
+        modifier = modifier,
         iconSize = entryIconSize,
         icon = if (icon == null) null else ({
-            Box(
-                Modifier.fillMaxSize().background(tint, CouiShape(11.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Modifier.size(22.dp), imageVector = icon, contentDescription = null, tint = Color.White)
+            if (tint == Color.Unspecified) {
+                // 自带日夜色板的整枚图标直接使用资源中的颜色。
+                Icon(Modifier.fillMaxSize(), imageVector = icon, contentDescription = null, tint = tint)
+            } else {
+                Box(Modifier.fillMaxSize().background(tint, CouiShape(11.dp)), Alignment.Center) {
+                    Icon(Modifier.size(22.dp), imageVector = icon, contentDescription = null, tint = onAccentColor(tint))
+                }
             }
         }),
         title = { Text(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
         summary = { Text(text = summary, kind = CouiTextKind.ItemSummary, color = colors.summary) },
         trailing = {
-            Icon(
+            if (showArrow) Icon(
                 modifier = Modifier.padding(start = 12.dp).size(18.dp),
                 imageVector = CouiIcons.Filled.Next,
                 contentDescription = null,
@@ -91,20 +116,31 @@ fun EntryRow(
 
 @Composable
 fun InfoRow(title: String, value: String) {
-    Item(
-        modifier = Modifier.semantics(mergeDescendants = true) {},
-        title = { Text(text = title, kind = CouiTextKind.ItemTitle) },
-        trailing = {
-            // 限制右侧长版本号和进程名占用的宽度，给标题保留空间。
-            Text(
-                modifier = Modifier.fillMaxWidth(0.58f),
-                text = value,
-                kind = CouiTextKind.ItemValue,
-                textAlign = TextAlign.End,
-                color = CouiTheme.colorScheme.onSurfaceVariant,
+    val measurer = rememberTextMeasurer()
+    val titleWidth = measurer.measure(title, rememberCouiTextStyle(CouiTextKind.ItemTitle), maxLines = 1).size.width
+    val valueWidth = measurer.measure(value, rememberCouiTextStyle(CouiTextKind.ItemValue), maxLines = 1).size.width
+    val gap = 12.dp
+    BoxWithConstraints {
+        val available = maxWidth - CouiPageDefaults.rowPadding * 2 - gap
+        val inlineWidth = with(LocalDensity.current) { (titleWidth + valueWidth).toDp() }
+        // ItemValue 的字号固定，放大字体或长值改为随系统缩放的第二行。
+        if (LocalDensity.current.fontScale > 1.25f || inlineWidth > available) {
+            NoteRow(title, value)
+        } else {
+            Item(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                title = { Text(text = title, kind = CouiTextKind.ItemTitle) },
+                trailing = {
+                    Text(
+                        modifier = Modifier.padding(start = gap),
+                        text = value,
+                        kind = CouiTextKind.ItemValue,
+                        color = CouiTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
             )
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -123,52 +159,6 @@ fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
-    icon: ImageVector? = null,
-    tint: Color = Color(0xFF3B6BFF),
-) {
-    val colors = CouiPageDefaults.themeColors()
-    val alpha = if (enabled) 1f else 0.4f
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(alpha = alpha)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            BasicText(
-                text = title,
-                style = TextStyle(color = colors.title.copy(alpha = alpha), fontSize = 16.sp, fontWeight = FontWeight.Medium),
-            )
-            if (summary.isNotBlank()) {
-                Spacer(Modifier.size(2.dp))
-                BasicText(
-                    text = summary,
-                    style = TextStyle(color = colors.summary.copy(alpha = alpha), fontSize = 13.sp),
-                )
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-fun PreferenceSwitchRow(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
 ) {
     val colors = CouiPageDefaults.themeColors()
     val interaction = remember { MutableInteractionSource() }
@@ -182,7 +172,9 @@ fun PreferenceSwitchRow(
                 onCheckedChange(it)
             },
         title = { Text(text = title, kind = CouiTextKind.ItemTitle, color = if (enabled) colors.title else colors.disabled) },
-        summary = { Text(text = summary, kind = CouiTextKind.ItemSummary, color = if (enabled) colors.summary else colors.disabled) },
+        summary = if (summary.isBlank()) null else ({
+            Text(text = summary, kind = CouiTextKind.ItemSummary, color = if (enabled) colors.summary else colors.disabled)
+        }),
         trailing = {
             Switch(
                 modifier = Modifier.padding(start = 12.dp),
@@ -205,7 +197,7 @@ fun ActionButton(
     onClick: () -> Unit,
 ) {
     Button(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = CouiPageDefaults.rowMinHeight),
         enabled = enabled,
         onClick = onClick,
         style = if (primary) CouiButtonStyle.Primary else CouiButtonStyle.Secondary,
